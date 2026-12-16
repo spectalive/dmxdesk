@@ -1,4 +1,4 @@
-// SOURCES: showmap.c showmap_release_to_parse.c showmap_release_to_prune.c showmap_validate.c showmap_check_priority.c desk_model.c desk_placement_hit.c desk_placement_target.c desk_master_level_at.c desk_layout_resolve.c desk_show_layout.c vcjson.c desk_family_icon.c icon_glyph.c desk_show_slot.c desk_show_place.c desk_show_panel.c desk_show_section.c desk_show_accent_tile.c desk_show_live_page.c desk_show_is_rig.c desk_pick_numbered.c desk_caption_number.c desk_trajectory_of.c desk_show_holds.c desk_show_haze.c desk_show_rig.c desk_damage_running.c desk_panel_holds.c desk_surface_find.c desk_surface_free.c desk_surface_is_button.c qlc_surface_kind.c qlc_surface_of.c osc_map_parse.c osc_map_parse_items.c osc_map_parse_functions.c osc_item_parse.c osc_function_parse.c osc_factor_presses_parse.c osc_factor_key.c osc_kind_of.c osc_json_int.c osc_json_bool.c osc_json_address.c osc_json_range.c osc_map_free.c osc_kind_word.c qlc_osc_surface_json.c qlc_osc_item_json.c qlc_osc_channel.c qlc_osc_factor_input.c qlc_osc_channels_write.c
+// SOURCES: showmap.c showmap_release_to_parse.c showmap_release_to_prune.c showmap_validate.c showmap_check_priority.c desk_model.c desk_placement_hit.c desk_placement_target.c desk_master_level_at.c desk_layout_resolve.c desk_show_layout.c vcjson.c desk_family_icon.c icon_glyph.c desk_show_slot.c desk_show_place.c desk_show_panel.c desk_show_section.c desk_show_accent_tile.c desk_show_live_page.c desk_show_is_rig.c desk_pick_numbered.c desk_caption_number.c desk_trajectory_of.c desk_show_holds.c desk_show_haze.c desk_show_rig.c desk_damage_running.c desk_panel_holds.c desk_surface_find.c desk_surface_free.c desk_surface_is_button.c qlc_surface_kind.c qlc_surface_of.c osc_map_parse.c osc_map_parse_items.c osc_map_parse_functions.c osc_item_parse.c osc_function_parse.c osc_factor_presses_parse.c osc_factor_key.c osc_kind_of.c osc_json_int.c osc_json_bool.c osc_json_address.c osc_json_range.c osc_map_free.c osc_kind_word.c qlc_osc_surface_json.c qlc_osc_item_json.c qlc_osc_channel.c qlc_osc_factor_input.c qlc_osc_channels_write.c osc_command_messages.c osc_dial_fraction.c osc_factor_press_find.c osc_msg_make.c
 // QLC+'s /vc.json as an OSC surface file for QLC+'s own OSC input
 // (2026-10-28, after the trial that drove a headless QLC+ 5.2.2 over OSC).
 // The file reads back as the same surface the QLC+ adapter builds, but with
@@ -12,8 +12,10 @@
 #include <string.h>
 
 #include "desk_model.h"
+#include "desk_command.h"
 #include "desk_surface_find.h"
 #include "desk_surface_free.h"
+#include "osc_command_messages.h"
 #include "osc_kind_of.h"
 #include "osc_kind_word.h"
 #include "osc_map_free.h"
@@ -137,6 +139,31 @@ int main(void) {
     assert(master < model_o.count && model_q.control[master].enabled);
     assert(!model_o.control[master].enabled &&
            !strcmp(model_o.control[master].reason, "disabled on the master"));
+
+    // Bursts ride their priority Flash widget, which the surface addresses
+    // like any other button, so none of them is lost over OSC; a burst's
+    // own function has no address, and a function command goes nowhere.
+    int bursts = 0;
+    for (int i = 0; i < model_o.count; i++) {
+        const struct desk_control *c = &model_o.control[i];
+        if (c->kind != DESK_BURST)
+            continue;
+        bursts++;
+        assert(c->enabled && c->priority_widget_id > 0);
+        const struct desk_surface_item *it = desk_surface_find(&o.surface, c->priority_widget_id);
+        assert(it && it->kind == SURFACE_FLASH && !it->disabled);
+        struct osc_msg msg[2];
+        char want[64];
+        snprintf(want, sizeof want, "/vibra/%d", c->priority_widget_id);
+        for (int on = 0; on <= 1; on++) {
+            struct desk_command flash = { DESK_CMD_FLASH, c->priority_widget_id, on };
+            assert(osc_command_messages(&o, &flash, msg) == 1 && !strcmp(msg[0].address, want) &&
+                   msg[0].type == 'f' && msg[0].f == (float)on);
+        }
+        struct desk_command start = { DESK_CMD_FUNCTION, c->function_id, 1 };
+        assert(osc_command_messages(&o, &start, msg) == -1);
+    }
+    assert(bursts == 25 && o.functions == 0);
 
     // The table of what QLC+ must listen to: every address, then every
     // multiplier button, each on the channel its path gives.
