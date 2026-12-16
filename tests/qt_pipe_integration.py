@@ -3,7 +3,7 @@
 The command, reachable host and map path (as the backend sees it) are
 supplied by the caller so this also works against the ARM binary through SSH
 without storing device access in this repo. When the desk does not link, the
-failure carries the backend's stderr with the master's address removed.
+failure carries the backend's stderr with device addresses removed.
 """
 
 import argparse
@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 
 from qt_backend_diagnostics import backend_diagnostics
+from qt_command_secrets import command_secrets
 from qt_mock_handler import QtMockHandler
 from qt_mock_server import QtMockServer
 
@@ -61,7 +62,7 @@ def main():
                 child.kill()
                 child.wait()
                 raise AssertionError("desk did not link to the mock master; backend stderr:\n"
-                                     + backend_diagnostics(stderr.name, args.connect_host))
+                                     + backend_diagnostics(stderr.name, command_secrets(args.backend_command, args.connect_host)))
             for x, expected_page in ((230, 1), (80, 0)):
                 at = int(time.monotonic() * 1000)
                 child.stdin.write(f"D 0 {x} 24 {at}\nU 0 {x} 24 {at + 30}\n")

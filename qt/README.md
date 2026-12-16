@@ -97,7 +97,13 @@ without relinking the executable.
 `tests/qt_pipe_integration.py` starts a local mock QLC+ master and verifies a
 real backend's Flash activation and its release after pipe EOF. Supply a
 backend command and an address that backend can reach; the script stores no
-device access details. Run this check before any live QLC+ trial.
+device access details. `--map` is required and names the desk map as the
+backend sees it (`/usr/share/dmxdesk/vibra.desk.json` on the tablet): without
+it the backend reads a default path the trial image does not ship and never
+links. When the backend does not link, the check reports the tail of its
+stderr with the connect host, SSH targets and IPv4 addresses replaced.
+`python3 tests/qt_pipe_integration_test.py` and
+`python3 tests/qt_backend_diagnostics_test.py` check both without a device. Run this check before any live QLC+ trial.
 
 For fast visual work on a Mac, `tests/qt_preview.py` starts the same mock
 master and opens the host Qt window with a remote ARM backend. Pass the
