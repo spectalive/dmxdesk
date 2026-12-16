@@ -1,4 +1,4 @@
-// SOURCES: desk_wifi_request.c wpa_ctrl_dial.c wpa_ctrl_redial.c wpa_ctrl_reattach.c wpa_ctrl_transact.c wpa_ctrl.c wpa_ctrl_begin.c wpa_ctrl_request_fd.c wpa_ctrl_reply.c wpa_ctrl_abandon.c wpa_ctrl_request.c wpa_ctrl_event_fd.c wpa_ctrl_event.c wpa_ctrl_close.c
+// SOURCES: desk_wifi_request.c wpa_ctrl_dial.c wpa_ctrl_redial.c wpa_ctrl_reattach.c wpa_ctrl_transact.c wpa_ctrl.c wpa_ctrl_begin.c wpa_ctrl_request_fd.c wpa_ctrl_reply.c wpa_ctrl_abandon.c wpa_ctrl_request.c wpa_ctrl_event_fd.c wpa_ctrl_event.c wpa_ctrl_drop_event.c wpa_ctrl_close.c
 // A fake wpa_supplicant on a unix datagram socket, serviced in the same
 // process helper: it answers PING and STATUS, acknowledges ATTACH, and after SCAN
 // pushes the scan-results event to whoever attached. No call may block
@@ -34,6 +34,7 @@ struct fake {
     struct sockaddr_un late;
     int has_late;
     int drop_status;
+    int refuse_attach;
 };
 
 static void fake_open(struct fake *k) {
@@ -66,7 +67,10 @@ static void fake_service(struct fake *k, const char *silent) {
         const char *reply = NULL;
         if (silent && strcmp(cmd, silent) == 0)
             continue;
-        if (strcmp(cmd, "ATTACH") == 0) {
+        if (strcmp(cmd, "ATTACH") == 0 && k->refuse_attach > 0) {
+            k->refuse_attach--;
+            reply = "FAIL\n";
+        } else if (strcmp(cmd, "ATTACH") == 0) {
             k->attached = from;
             k->has_attached = 1;
             reply = "OK\n";
@@ -249,6 +253,10 @@ int main(void) {
     // redial, and the next request dials again instead of finding the
     // channel dead for the rest of the run. While it is still gone, a
     // request makes one attempt and fails at once rather than waiting.
+    // The card's scans above left their events queued; drain them so only
+    // the new daemon's events count below.
+    while (wpa_ctrl_event(c, buf, sizeof buf) == 1)
+        ;
     kill(helper, 9);
     waitpid(helper, NULL, 0);
     close(k.fd);
@@ -335,6 +343,35 @@ int main(void) {
         poll(&p, 1, 10);
         assert(wpa_ctrl_event(c, buf, sizeof buf) == 0);
     }
+    // A restarted daemon that refuses the re-attach (2026-11-01 review): the
+    // refused event socket is dropped rather than kept deaf, and the next
+    // request, which succeeds, attaches a fresh one that hears the scan.
+    kill(helper, 9);
+    waitpid(helper, NULL, 0);
+    close(k.fd);
+    unlink(k.path);
+    fake_open(&k);
+    k.refuse_attach = 1;
+    helper = fork();
+    assert(helper >= 0);
+    if (helper == 0) {
+        alarm(30);
+        for (;;)
+            fake_service(&k, NULL);
+        _exit(0);
+    }
+    assert(ask(c, "PING", buf, sizeof buf) == 5 && strcmp(buf, "PONG\n") == 0);
+    assert(wpa_ctrl_event_fd(c) >= 0);
+    for (int i = 0; i < 100 && wpa_ctrl_event_fd(c) >= 0; i++) {
+        struct pollfd p = { .fd = wpa_ctrl_event_fd(c), .events = POLLIN, .revents = 0 };
+        poll(&p, 1, 10);
+        assert(wpa_ctrl_event(c, buf, sizeof buf) == 0);
+    }
+    assert(wpa_ctrl_event_fd(c) < 0);
+    assert(ask(c, "PING", buf, sizeof buf) == 5 && strcmp(buf, "PONG\n") == 0);
+    assert(wpa_ctrl_event_fd(c) >= 0);
+    assert(scan_event(c, buf, sizeof buf));
+    assert(wpa_ctrl_event(c, buf, sizeof buf) == 0);
     wpa_ctrl_close(c);
     kill(helper, 9);
     waitpid(helper, NULL, 0);

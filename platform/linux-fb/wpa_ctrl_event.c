@@ -2,6 +2,7 @@
 #include <errno.h>
 #include <string.h>
 #include <sys/socket.h>
+#include "wpa_ctrl_drop_event.h"
 #include "wpa_ctrl_private.h"
 
 int wpa_ctrl_event(struct wpa_ctrl *c, char *buf, size_t cap) {
@@ -14,8 +15,14 @@ int wpa_ctrl_event(struct wpa_ctrl *c, char *buf, size_t cap) {
     // A reattach's ATTACH is answered here; events carry a "<n>" prefix and
     // a reply does not, so the reply is dropped rather than read as one.
     if (c->attach_pending && buf[0] != '<') {
-        c->attach_pending = 0;
-        return wpa_ctrl_event(c, buf, cap);
+        if (strncmp(buf, "OK", 2) == 0) {
+            c->attach_pending = 0;
+            return wpa_ctrl_event(c, buf, cap);
+        }
+        // Refused: this socket will never hear an event. Drop it, so the
+        // next request attaches a fresh one.
+        wpa_ctrl_drop_event(c);
+        return 0;
     }
     // "<3>CTRL-EVENT-...": the priority prefix is the daemon's, not ours.
     if (buf[0] == '<') {

@@ -89,6 +89,7 @@ platform/linux-fb/wpa_ctrl_request_fd.c
 platform/linux-fb/wpa_ctrl_reply.c
 platform/linux-fb/wpa_ctrl_abandon.c
 platform/linux-fb/wpa_ctrl_request.c
+platform/linux-fb/wpa_ctrl_drop_event.c
 platform/linux-fb/wpa_ctrl_event_fd.c
 platform/linux-fb/wpa_ctrl_event.c
 platform/linux-fb/wpa_ctrl_close.c
