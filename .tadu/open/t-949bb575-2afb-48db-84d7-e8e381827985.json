@@ -4,8 +4,12 @@
   "title": "Confirm white and colour bursts on the physical rig",
   "state": "in_progress",
   "category": "design",
-  "type": "untriaged",
-  "priority": "untriaged",
+  "type": "test",
+  "priority": "normal",
+  "kind": "task",
+  "labels": [
+    "hardware-check"
+  ],
   "notes": [
     "On 2026-10-21, loopback Art-Net from QLC+ 5.2.2 showed AUTO colour on all",
     "four 7R wheels in 299/302 steady frames of the tablet's white burst; the",
@@ -14,6 +18,10 @@
     "bounded, overriding Flash on the controller; the C host suite and loopback",
     "Art-Net test verify mapping, priority, expiry and disconnect. Next: measure",
     "the 7R wheels and smoke pumps at the physical FT232R output during Fiesta,",
-    "then confirm release at the cap on the connected tablet."
+    "then confirm release at the cap on the connected tablet.",
+    "2026-12-26: Next check from the existing record: measure the 7R wheels and smoke pumps at the physical FT232R output during Fiesta, then confirm release at the cap on the connected tablet."
+  ],
+  "done_when": [
+    "Record the hardware and configuration used, the input applied and the observed output on the device."
   ]
 }

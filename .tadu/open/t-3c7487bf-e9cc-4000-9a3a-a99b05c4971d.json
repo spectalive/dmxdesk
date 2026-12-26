@@ -1,12 +1,20 @@
 {
   "tadu": 2,
   "id": "t-3c7487bf-e9cc-4000-9a3a-a99b05c4971d",
-  "title": "the RITMO cards",
+  "title": "Synchronize RITMO cards and SALA AHORA with the show tempo using a cue-list chaser",
   "state": "pending",
   "category": "pulse-at-the-show-tempo-new-from-the-v3-mockups",
-  "type": "untriaged",
-  "priority": "untriaged",
+  "type": "chore",
+  "priority": "normal",
+  "kind": "task",
+  "labels": [
+    "hardware-check"
+  ],
   "notes": [
-    "2026-12-16, owner: build Pulse with a generated cue-list chaser as the beat source. It is no longer dropped."
+    "2026-12-16, owner: build Pulse with a generated cue-list chaser as the beat source. It is no longer dropped.",
+    "2026-12-26: Separate results obtained in simulation from observations on the target hardware."
+  ],
+  "done_when": [
+    "Record the hardware and configuration used, the input applied and the observed output on the device."
   ]
 }
